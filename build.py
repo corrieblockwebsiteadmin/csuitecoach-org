@@ -6,7 +6,18 @@ them lives in data/edition.json:
   site      - name, domain, edition dates, curator, contact
   pages     - the wording of the methodology, curator and nominate pages,
               written for this site's own list
-  coaches, ones_to_watch, not_included, outstanding - the ranking itself
+  coaches, ones_to_watch - the ranking itself
+
+No page characterises any named person's claims (rule of 2026-08-11): where
+something cannot be sourced it is left out, never flagged. Per-coach notes,
+Ones to Watch notes, "not_included" and "outstanding" are therefore never
+rendered, whatever data/edition.json holds.
+
+Optional keys: site.sources_accessed (the date printed under the ranking) and
+changelog, a list of {"date", "text"} entries printed under Ones to Watch as
+the dated record of what moved and why. Each build also writes
+docs/badges/<slug>.svg, a dated badge a ranked coach can show on their own
+site, linking back to their entry.
 
 Quarterly refresh = edit data/edition.json and re-run. No HTML is hand-edited.
 Each run also updates data/lastmod.json, which keeps each page's sitemap
@@ -169,8 +180,9 @@ def build_index():
     parts = []
     parts.append('<div class="meta"><strong>Edition %s.</strong> Published %s. Next review %s. '
                  'Curated by %s against a <a href="/about.html">published methodology</a>. '
-                 'All sources accessed 2026-08-06.</div>'
-                 % (esc(S["edition"]), esc(S["published"]), esc(S["next_review"]), esc(S["curator"])))
+                 'All sources accessed %s.</div>'
+                 % (esc(S["edition"]), esc(S["published"]), esc(S["next_review"]), esc(S["curator"]),
+                    esc(S.get("sources_accessed", "2026-08-06"))))
 
     parts.append('<section class="note"><h2>How this list differs</h2>')
     for p in DATA["editorial_note"]:
@@ -237,24 +249,15 @@ def build_index():
     </div>
   </div>
   <p>{w['text']}</p>
-  <ul class="caveats"><li>{w['note']}</li></ul>
 </div>""")
     parts.append('</div>')
 
-    parts.append('<div class="section-head"><h2>Considered and not included</h2><span class="line"></span></div>')
-    parts.append('<p class="section-lede">A ranking that quietly omits well-known names invites the assumption that it '
-                 'did not know about them. These were assessed and left out for stated reasons.</p>')
-    parts.append('<div class="cards">')
-    for x in DATA["not_included"]:
-        parts.append('<div class="card card--plain"><h3>%s</h3><p>%s</p></div>' % (esc(x["name"]), x["text"]))
-    parts.append('</div>')
-
-    parts.append('<div class="section-head"><h2>Verification still outstanding</h2><span class="line"></span></div>')
-    parts.append('<p class="section-lede">Published openly rather than quietly resolved, because a methodology that '
-                 'claims to source everything should show what it has not yet sourced.</p><ul class="caveats">')
-    for o in DATA["outstanding"]:
-        parts.append("<li>%s</li>" % esc(o))
-    parts.append("</ul>")
+    if DATA.get("changelog"):
+        parts.append('<div class="section-head"><h2>What changed in this edition</h2><span class="line"></span></div>')
+        parts.append('<ul class="caveats">')
+        for ch in DATA["changelog"]:
+            parts.append("<li><strong>%s.</strong> %s</li>" % (esc(ch["date"]), ch["text"]))
+        parts.append("</ul>")
 
     ranking = {"@type": "ItemList", "@id": RANKING_ID,
                "name": S["title"], "description": S["tagline"], "url": BASE + "/",
@@ -284,12 +287,8 @@ def build_coach(c):
             "<h3>Why this placement</h3>"]
     for a in c["assessment"]:
         body.append("<p>%s</p>" % a)
-    if c.get("notes"):
-        body.append("<h3>Editorial notes and exclusions</h3>")
-        body.append('<ul class="caveats">')
-        for n in c["notes"]:
-            body.append("<li>%s</li>" % n)
-        body.append("</ul>")
+    # Per-coach notes are never rendered: no page characterises a named
+    # person's claims, and the generator enforces it rather than memory.
     body.append('<p class="links">%s</p>' % links)
     body.append('<p class="small" style="margin-top:2rem">This entry was compiled from public sources '
                 'without contacting the subject. If anything here is inaccurate, write to '
@@ -477,8 +476,7 @@ def llms_txt():
         "",
         "## Pages",
         "",
-        "- [%s](%s/): the ranking, %d coaches in rank order, with Ones to Watch, the coaches "
-        "considered and not included, and what is still to be verified."
+        "- [%s](%s/): the ranking, %d coaches in rank order, with Ones to Watch."
         % (S["title"], BASE, len(coaches)),
         "- [%s](%s/about.html): the published rubric, its weights, the interlink adjustment and "
         "the verification standard every entry is assessed against." % (plain(fill(P["about"]["h1"])), BASE),
@@ -500,8 +498,31 @@ def llms_txt():
     return "\n".join(lines) + "\n"
 
 
+def badge_svg(c):
+    """A small dated badge for a ranked coach's own site. It states the rank,
+    the list and the edition, and nothing else; the link back to the entry is
+    in the embed code that goes with it."""
+    head, _, region = S["title"].partition(" — ")
+    sub = " · ".join(x for x in (region, S["edition"] + " edition") if x)
+    label = "Ranked #%d, %s, %s edition, %s" % (c["rank"], S["title"], S["edition"], S["domain"])
+    sans = "'Segoe UI',Helvetica,Arial,sans-serif"
+    serif = "Georgia,'Times New Roman',serif"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96" role="img" aria-label="{esc(label)}">
+<title>{esc(label)}</title>
+<rect x="0.5" y="0.5" width="359" height="95" rx="6" fill="#ffffff" stroke="#e3e0d9"/>
+<path d="M6.5 0.5h65v95h-65a6 6 0 0 1-6-6v-83a6 6 0 0 1 6-6z" fill="#7a2e2e"/>
+<text x="36" y="34" text-anchor="middle" font-family="{sans}" font-size="9" letter-spacing="1.5" fill="#f4edea">RANKED</text>
+<text x="36" y="70" text-anchor="middle" font-family="{sans}" font-size="32" font-weight="600" fill="#ffffff">{c["rank"]}</text>
+<text x="86" y="30" font-family="{sans}" font-size="9.5" letter-spacing="1.8" fill="#616770">{esc(S["domain"].upper())}</text>
+<text x="86" y="55" font-family="{serif}" font-size="16" fill="#16181d">{esc(head)}</text>
+<text x="86" y="76" font-family="{sans}" font-size="11" fill="#4a4f57">{esc(sub)}</text>
+</svg>
+"""
+
+
 def main():
     os.makedirs(os.path.join(OUT, "coaches"), exist_ok=True)
+    os.makedirs(os.path.join(OUT, "badges"), exist_ok=True)
 
     def w(p, c):
         with open(os.path.join(OUT, p), "w", encoding="utf-8", newline="\n") as f:
@@ -541,6 +562,8 @@ def main():
     w(".nojekyll", "")
     w("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % BASE)
     w("llms.txt", llms_txt())
+    for c in DATA["coaches"]:
+        w(os.path.join("badges", c["slug"] + ".svg"), badge_svg(c))
 
     print("built %d pages and llms.txt into %s" % (len(pages), OUT))
 
