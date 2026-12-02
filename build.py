@@ -13,7 +13,9 @@ something cannot be sourced it is left out, never flagged. Per-coach notes,
 Ones to Watch notes, "not_included" and "outstanding" are therefore never
 rendered, whatever data/edition.json holds.
 
-Optional keys: site.sources_accessed (the date printed under the ranking) and
+Optional keys: site.sources_accessed (the date printed under the ranking),
+site.weights (this site's rubric table, a list of [weight, criterion, text]
+rows adding up to 100%; without it the shared ABOUT_ROWS are used) and
 changelog, a list of {"date", "text"} entries printed under Ones to Watch as
 the dated record of what moved and why. Each build also writes
 docs/badges/<slug>.svg, a dated badge a ranked coach can show on their own
@@ -390,8 +392,11 @@ def nomination_form():
 def inserts():
     """Fixed parts of the pages that are the same on every site: the rubric
     itself and the nomination form."""
-    rows = "".join('<tr><td class="w">%s</td><td><strong>%s</strong><br>%s</td></tr>' % r
-                   for r in ABOUT_ROWS)
+    table = S.get("weights") or ABOUT_ROWS
+    if any(len(r) != 3 for r in table) or sum(int(str(r[0]).rstrip("%")) for r in table) != 100:
+        raise SystemExit("site.weights: each row is [weight, criterion, text] and the weights add up to 100%")
+    rows = "".join('<tr><td class="w">%s</td><td><strong>%s</strong><br>%s</td></tr>' % tuple(r)
+                   for r in table)
     return {
         "weights": '<table><thead><tr><th>Weight</th><th>Criterion</th></tr></thead>'
                    '<tbody>%s</tbody></table>' % rows,
