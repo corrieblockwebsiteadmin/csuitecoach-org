@@ -7,7 +7,34 @@
     "published": "2026-08-10",
     "next_review": "2027-02-10",
     "curator": "Dr Corrie Jonn Block",
-    "contact": "admin@csuitecoach.org"
+    "contact": "admin@csuitecoach.org",
+    "weights": [
+      [
+        "30%",
+        "Published body of work",
+        "Books with recognised trade or academic publishers. Peer-reviewed journal articles and book chapters. Research the coach originated rather than summarised. Recency is weighted: work in the last 36 months counts for more than a single title from 2009."
+      ],
+      [
+        "25%",
+        "Teaching in public",
+        "Writing that transfers a method to the reader. Assessed <strong>channel-agnostically</strong> — a piece is judged on what it contains, not where it appeared. A strong essay on a paid platform outscores a weak one in a journal."
+      ],
+      [
+        "20%",
+        "Independent recognition",
+        "Juried, third-party honours, adjusted for interlink as set out below. Fee-paying platforms and memberships never count here."
+      ],
+      [
+        "15%",
+        "Generosity and openness",
+        "Scored on observable proxies, listed below. Each scored entry cites at least one specific, linkable instance. No instance, no score."
+      ],
+      [
+        "10%",
+        "Practice standing and executive grounding",
+        "Professional qualification by any recognised route, read for what it certifies rather than which body issued it (see below). The coach's own senior leadership experience, where it is on the public record. Years in senior-executive practice, client tier where publicly disclosed by the coach or client, and faculty or institutional appointments."
+      ]
+    ]
   },
   "pages": {
     "about": {
@@ -81,12 +108,28 @@
           "insert": "generosity"
         },
         {
+          "h2": "What a credential is taken to show"
+        },
+        {
+          "p": "Executive coaching needs more than skill in a coaching method. Senior leaders often want a coach who can bring their own thinking into the open and who can also advise from having held comparable responsibility. A general coaching credential is sound evidence of the first and little evidence of the second. For that reason no coaching body's credential counts as the mark of an executive coach, none is a requirement, and no list in the network is built on a single body's register."
+        },
+        {
+          "ul": [
+            "<strong>Executive-coaching accreditation and graduate qualifications in executive coaching</strong>, awarded by a professional body or by a university or business school, outweigh a general coaching credential of similar standing, because what they assess is executive work.",
+            "<strong>General coaching credentials</strong> from ICF, EMCC, the Association for Coaching or any comparable body count as evidence of coaching training and supervised practice, with no body preferred over another.",
+            "<strong>A regulated profession with a public register</strong>, practitioner psychology for example, is a separate credential route, checked on the regulator's own register.",
+            "<strong>The coach's own senior leadership experience</strong> is credited apart from credentials, from the public record: a post as an officer or director, or at the head of a function or business. This is where the capacity to advise from experience is recognised.",
+            "<strong>Not credentials for this purpose:</strong> certificates of attendance, licences to deliver a proprietary tool or programme, and membership of a body that sets no assessment.",
+            "<strong>No credential, qualification or programme with a connection to the curator</strong> counts on any list."
+          ]
+        },
+        {
           "h2": "How each claim is checked"
         },
         {
           "ul": [
             "Each factual claim on this site traces to a public source that can be cited, and the date it was accessed is logged.",
-            "A credential is described as published, not as verified, unless it has been checked with the body that issued it. ICF's register carries its own disclaimer that it does not verify the qualifications listed, so entries say “as published by” rather than imply that a registry was checked.",
+            "A credential is described as published, not as verified, unless it has been checked with the body that issued it. Several registers, ICF's included, state that they do not verify the qualifications they list, so entries say “as published by” rather than imply that a check was made.",
             "A claim that cannot be sourced is left out. Nothing is estimated or inferred to fill the gap.",
             "Every superlative is attributed, in the text, to whoever made it.",
             "A client is named only where the client or the coach has disclosed the engagement publicly."
@@ -445,5 +488,11 @@
     }
   ],
   "not_included": [],
-  "outstanding": []
+  "outstanding": [],
+  "changelog": [
+    {
+      "date": "2026-12-02",
+      "text": "Method revised: credentials are now read across all recognised routes, with no single body's register used as a test, and the coach's own senior leadership experience is credited under practice standing. The positions below are unchanged until the review of 10 February 2027, which applies the revised reading to every entry."
+    }
+  ]
 }
