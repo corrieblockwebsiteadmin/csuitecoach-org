@@ -26,6 +26,13 @@ fonts.css (the self-hosted typefaces), favicon.svg and hero.svg, the
 site's own header artwork. The pages link fonts.css and favicon.svg only
 when the files are there.
 
+Link previews: tiles/<edition>/<slug>.png (edition as "q3-2026", 1200 x 627,
+made with the tiles tool's mktile.py --wide) is the image LinkedIn and other
+sites show when a coach's page is shared or added as a Feature. A coach page
+names it (og:image) only when the file for the current edition exists, so a
+new edition never shows last edition's image: make the new edition's set, or
+the pages simply go without one.
+
 Quarterly refresh = edit data/edition.json and re-run. No HTML is hand-edited.
 Each run also updates data/lastmod.json, which keeps each page's sitemap
 date: a page keeps its date until its content changes. Commit that file
@@ -133,7 +140,18 @@ def static_file(name):
     return os.path.exists(os.path.join(ROOT, "static", name))
 
 
-def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=False, hero=""):
+EDITION_KEY = re.sub(r"[^a-z0-9]+", "-", S["edition"].lower()).strip("-")
+
+
+def preview_image(c):
+    """The coach's link-preview image for this edition, as a path relative to
+    the site root, or None when none was made for this edition."""
+    rel = "tiles/%s/%s.png" % (EDITION_KEY, c["slug"])
+    return rel if os.path.isfile(os.path.join(ROOT, rel)) else None
+
+
+def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=False, hero="",
+         image=None, image_alt=""):
     """One page. Every page carries one JSON-LD block: an @graph naming the
     site and its curator, plus the page's own nodes. The site's name sits in
     the header; it is the H1 on the home page only, and every other page
@@ -152,6 +170,14 @@ def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=Fal
     fonts = '<link rel="stylesheet" href="%sfonts.css">\n' % depth if static_file("fonts.css") else ""
     icon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n' if static_file("favicon.svg") else ""
     content = body if wide else '<div class="prose">\n%s\n</div>' % body
+    og_image = ""
+    if image:
+        og_image = ('<meta property="og:image" content="%s">\n'
+                    '<meta property="og:image:width" content="1200">\n'
+                    '<meta property="og:image:height" content="627">\n'
+                    '<meta property="og:image:alt" content="%s">\n'
+                    '<meta name="twitter:card" content="summary_large_image">\n'
+                    % (BASE + "/" + image, esc(image_alt)))
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -164,7 +190,7 @@ def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=Fal
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{can}">
-{icon}{fonts}<link rel="stylesheet" href="{depth}style.css">
+{og_image}{icon}{fonts}<link rel="stylesheet" href="{depth}style.css">
 {sch}
 </head>
 <body>
@@ -339,9 +365,12 @@ def build_coach(c):
                "mainEntity": person_schema(c),
                "isPartOf": {"@id": WEBSITE_ID},
                "publisher": {"@id": CURATOR_ID}}
+    alt = "%s, %s edition: %s, %s. %s" % (S["title"], S["edition"], plain(c["name"]),
+                                          plain(c.get("location", "")), S["domain"])
     return page("coaches/" + c["slug"], c["name"] + " — " + S["title"],
                 "%s. Ranked #%d in the %s edition." % (c["name"], c["rank"], S["edition"]),
-                "\n".join(body), [profile, breadcrumb(c["name"], url)])
+                "\n".join(body), [profile, breadcrumb(c["name"], url)],
+                image=preview_image(c), image_alt=alt)
 
 
 ABOUT_ROWS = [
@@ -614,6 +643,10 @@ def main():
     w("llms.txt", llms_txt())
     for c in DATA["coaches"]:
         w(os.path.join("badges", c["slug"] + ".svg"), badge_svg(c))
+        img = preview_image(c)
+        if img:
+            os.makedirs(os.path.dirname(os.path.join(OUT, img)), exist_ok=True)
+            shutil.copy(os.path.join(ROOT, img), os.path.join(OUT, img))
 
     print("built %d pages and llms.txt into %s" % (len(pages), OUT))
 
