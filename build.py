@@ -21,6 +21,11 @@ the dated record of what moved and why. Each build also writes
 docs/badges/<slug>.svg, a dated badge a ranked coach can show on their own
 site, linking back to their entry.
 
+Everything in static/ is copied to the site as it stands: style.css,
+fonts.css (the self-hosted typefaces), favicon.svg and hero.svg, the
+site's own header artwork. The pages link fonts.css and favicon.svg only
+when the files are there.
+
 Quarterly refresh = edit data/edition.json and re-run. No HTML is hand-edited.
 Each run also updates data/lastmod.json, which keeps each page's sitemap
 date: a page keeps its date until its content changes. Commit that file
@@ -113,20 +118,40 @@ def breadcrumb(name, url):
         {"@type": "ListItem", "position": 2, "name": name, "item": url}]}
 
 
-def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=False):
+def title_html():
+    """The site's name for the header. A region after the dash ("... — GCC")
+    goes on its own line; the dash stays in the text for screen readers and
+    search engines, hidden only visually."""
+    head, sep, region = S["title"].partition(" — ")
+    head = esc(head).replace("10", '<span class="ten">10</span>', 1)
+    if sep:
+        return head + '<span class="vh"> — </span><span class="region">%s</span>' % esc(region)
+    return head
+
+
+def static_file(name):
+    return os.path.exists(os.path.join(ROOT, "static", name))
+
+
+def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=False, hero=""):
     """One page. Every page carries one JSON-LD block: an @graph naming the
     site and its curator, plus the page's own nodes. The site's name sits in
     the header; it is the H1 on the home page only, and every other page
-    brings its own H1."""
-    nav = "".join('<a href="%s">%s</a>' % (h, l) for h, l in NAV)
+    brings its own H1. The home page's header also carries the edition facts
+    (hero); narrow pages keep their text to a reading measure."""
+    current = "/" if slug == "index" else "/" + slug + ".html"
+    nav = "".join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == current else "", l)
+                  for h, l in NAV)
     schema = {"@context": "https://schema.org",
               "@graph": [website_node(), curator_node()] + list(nodes)}
     sch = '<script type="application/ld+json">%s</script>' % json.dumps(
         schema, ensure_ascii=False, indent=None).replace("</", "<\\/")
     can = canonical or (BASE + ("/" if slug == "index" else "/" + slug + ".html"))
     depth = "../" if "/" in slug else ""
-    wrapmod = " wrap--wide" if wide else ""
     tag = "h1" if home else "p"
+    fonts = '<link rel="stylesheet" href="%sfonts.css">\n' % depth if static_file("fonts.css") else ""
+    icon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n' if static_file("favicon.svg") else ""
+    content = body if wide else '<div class="prose">\n%s\n</div>' % body
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -139,30 +164,36 @@ def page(slug, title, desc, body, nodes=(), canonical=None, wide=False, home=Fal
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{can}">
-<link rel="stylesheet" href="{depth}style.css">
+{icon}{fonts}<link rel="stylesheet" href="{depth}style.css">
 {sch}
 </head>
 <body>
-<div class="wrap{wrapmod}">
-<header class="site">
-  <div class="masthead"><a href="/">{esc(S['domain'])}</a></div>
-  <{tag} class="site-title">{esc(S['title'])}</{tag}>
-  <p class="tagline">{esc(S['tagline'])}</p>
-  <nav class="site">{nav}</nav>
+<header class="site{' site--home' if home else ''}">
+  <div class="art" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="bar">
+      <div class="masthead"><a href="/">{esc(S['domain'])}</a></div>
+      <nav class="site" aria-label="Site">{nav}</nav>
+    </div>
+    <{tag} class="site-title">{title_html()}</{tag}>
+    <p class="tagline">{esc(S['tagline'])}</p>
+{hero}
+  </div>
 </header>
-<main>
-{body}
+<main class="wrap">
+{content}
 </main>
 <footer class="site">
+  <div class="wrap">
   <p><strong>Ownership and independence.</strong> This site is owned and curated by {esc(S['curator'])}.
      No coach pays for placement and no coach is charged for inclusion.
      See the <a href="/curator.html">curator page</a> for full disclosure.</p>
   <p><strong>Corrections and removal.</strong> Write to
      <a href="mailto:{S['contact']}">{S['contact']}</a>. Evidenced corrections are made promptly,
      and any listed coach who asks to be removed is removed without argument.</p>
-  <p>Edition {esc(S['edition'])} · published {esc(S['published'])} · next review {esc(S['next_review'])}</p>
+  <p class="edition">Edition {esc(S['edition'])} · published {esc(S['published'])} · next review {esc(S['next_review'])}</p>
+  </div>
 </footer>
-</div>
 </body>
 </html>
 """
@@ -179,17 +210,23 @@ def person_schema(c):
 
 
 def build_index():
-    parts = []
-    parts.append('<div class="meta"><strong>Edition %s.</strong> Published %s. Next review %s. '
-                 'Curated by %s against a <a href="/about.html">published methodology</a>. '
-                 'All sources accessed %s.</div>'
-                 % (esc(S["edition"]), esc(S["published"]), esc(S["next_review"]), esc(S["curator"]),
-                    esc(S.get("sources_accessed", "2026-08-06"))))
+    hero = ('    <dl class="facts">'
+            '<div><dt>Edition</dt><dd>%s</dd></div>'
+            '<div><dt>Published</dt><dd>%s</dd></div>'
+            '<div><dt>Next review</dt><dd>%s</dd></div>'
+            '<div><dt>Sources accessed</dt><dd>%s</dd></div></dl>\n'
+            '    <p class="byline">Curated by %s against a <a href="/about.html">published methodology</a>.</p>'
+            % (esc(S["edition"]), esc(S["published"]), esc(S["next_review"]),
+               esc(S.get("sources_accessed", "2026-08-06")), esc(S["curator"])))
 
-    parts.append('<section class="note"><h2>How this list differs</h2>')
+    parts = []
+    parts.append('<section class="note"><div class="note-head"><p class="eyebrow">Editorial note</p>'
+                 '<h2>How this list differs</h2></div><div class="note-body">')
     for p in DATA["editorial_note"]:
         parts.append("<p>%s</p>" % p)
-    parts.append("</section>")
+    parts.append("</div></section>")
+    parts.append('<div class="section-head"><p class="eyebrow">Edition %s</p><h2>The ranking</h2></div>'
+                 % esc(S["edition"]))
 
     def _links(c):
         return "".join('<a href="%s" rel="noopener">%s</a>' % (l["url"], esc(l["label"]))
@@ -233,7 +270,7 @@ def build_index():
 </article>""")
         parts.append('</div>')
 
-    parts.append('<div class="section-head"><h2>Ones to Watch</h2><span class="line"></span></div>')
+    parts.append('<div class="section-head"><p class="eyebrow">Outside the ten</p><h2>Ones to Watch</h2></div>')
     parts.append('<p class="section-lede">Named, not ranked. Practitioners whose work is strong and whose published '
                  'corpus is still building. This is a different question from the ranking above, '
                  'not a lower tier of it.</p>')
@@ -255,8 +292,8 @@ def build_index():
     parts.append('</div>')
 
     if DATA.get("changelog"):
-        parts.append('<div class="section-head"><h2>What changed in this edition</h2><span class="line"></span></div>')
-        parts.append('<ul class="caveats">')
+        parts.append('<div class="section-head"><p class="eyebrow">The record</p><h2>What changed in this edition</h2></div>')
+        parts.append('<ul class="caveats changelog">')
         for ch in DATA["changelog"]:
             parts.append("<li><strong>%s.</strong> %s</li>" % (esc(ch["date"]), ch["text"]))
         parts.append("</ul>")
@@ -272,7 +309,7 @@ def build_index():
                     "url": BASE + "/coaches/" + c["slug"] + ".html",
                     "item": person_schema(c)} for c in DATA["coaches"]]}
     return page("index", S["title"] + " — " + S["edition"], S["tagline"],
-                "\n".join(parts), [ranking], canonical=BASE + "/", wide=True, home=True)
+                "\n".join(parts), [ranking], canonical=BASE + "/", wide=True, home=True, hero=hero)
 
 
 def build_coach(c):
@@ -281,7 +318,8 @@ def build_coach(c):
     body = [f'<div class="meta">Ranked <strong>#{c["rank"]}</strong> in the {esc(S["edition"])} edition of '
             f'<a href="/">{esc(S["title"])}</a>. Assessed against the '
             f'<a href="/about.html">published methodology</a>.</div>',
-            f'<div class="profile-head">{avatar(c, "lg")}<div>'
+            f'<div class="profile-head"><div class="rank-chip" aria-hidden="true">{c["rank"]}</div>'
+            f'{avatar(c, "lg")}<div>'
             f"<h1>{esc(c['name'])}</h1>"
             f'<p class="where">{esc(c["location"])}</p></div></div>',
             f'<p class="role">{c["role"]}</p>',
@@ -397,9 +435,13 @@ def inserts():
         raise SystemExit("site.weights: each row is [weight, criterion, text] and the weights add up to 100%")
     rows = "".join('<tr><td class="w">%s</td><td><strong>%s</strong><br>%s</td></tr>' % tuple(r)
                    for r in table)
+    # The same weights drawn as one bar, for the eye; the table carries them for everyone.
+    bar = "".join('<span style="flex:%d"><b>%s</b><i>%s</i></span>'
+                  % (int(str(r[0]).rstrip("%")), r[0], r[1]) for r in table)
     return {
-        "weights": '<table><thead><tr><th>Weight</th><th>Criterion</th></tr></thead>'
-                   '<tbody>%s</tbody></table>' % rows,
+        "weights": '<div class="weights-bar" aria-hidden="true">%s</div>'
+                   '<table><thead><tr><th>Weight</th><th>Criterion</th></tr></thead>'
+                   '<tbody>%s</tbody></table>' % (bar, rows),
         "markers": '<ul class="caveats">%s</ul>' % "".join(
             "<li><strong>%s.</strong> %s</li>" % m for m in MARKERS),
         "generosity": '<ul class="caveats">%s</ul>' % "".join("<li>%s</li>" % g for g in GENEROSITY),
@@ -511,16 +553,16 @@ def badge_svg(c):
     sub = " · ".join(x for x in (region, S["edition"] + " edition") if x)
     label = "Ranked #%d, %s, %s edition, %s" % (c["rank"], S["title"], S["edition"], S["domain"])
     sans = "'Segoe UI',Helvetica,Arial,sans-serif"
-    serif = "Georgia,'Times New Roman',serif"
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96" role="img" aria-label="{esc(label)}">
 <title>{esc(label)}</title>
-<rect x="0.5" y="0.5" width="359" height="95" rx="6" fill="#ffffff" stroke="#e3e0d9"/>
-<path d="M6.5 0.5h65v95h-65a6 6 0 0 1-6-6v-83a6 6 0 0 1 6-6z" fill="#7a2e2e"/>
-<text x="36" y="34" text-anchor="middle" font-family="{sans}" font-size="9" letter-spacing="1.5" fill="#f4edea">RANKED</text>
-<text x="36" y="70" text-anchor="middle" font-family="{sans}" font-size="32" font-weight="600" fill="#ffffff">{c["rank"]}</text>
-<text x="86" y="30" font-family="{sans}" font-size="9.5" letter-spacing="1.8" fill="#616770">{esc(S["domain"].upper())}</text>
-<text x="86" y="55" font-family="{serif}" font-size="16" fill="#16181d">{esc(head)}</text>
-<text x="86" y="76" font-family="{sans}" font-size="11" fill="#4a4f57">{esc(sub)}</text>
+<rect x="0.5" y="0.5" width="359" height="95" rx="8" fill="#ffffff" stroke="#dcd6c8"/>
+<path d="M8.5 0.5h65v95h-65a8 8 0 0 1-8-8v-79a8 8 0 0 1 8-8z" fill="#171717"/>
+<text x="37" y="32" text-anchor="middle" font-family="{sans}" font-size="9" font-weight="600" letter-spacing="1.6" fill="#c7a968">RANKED</text>
+<text x="37" y="70" text-anchor="middle" font-family="{sans}" font-size="34" font-weight="800" fill="#f4f1ea">{c["rank"]}</text>
+<rect x="88" y="20" width="22" height="2" fill="#a4874a"/>
+<text x="88" y="37" font-family="{sans}" font-size="9.5" letter-spacing="1.8" fill="#67645d">{esc(S["domain"].upper())}</text>
+<text x="88" y="59" font-family="{sans}" font-size="15" font-weight="700" fill="#171717">{esc(head)}</text>
+<text x="88" y="78" font-family="{sans}" font-size="11" fill="#4a4a46">{esc(sub)}</text>
 </svg>
 """
 
@@ -562,7 +604,10 @@ def main():
     with open(manifest, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(dates, indent=2, sort_keys=True) + "\n")
 
-    shutil.copy(os.path.join(ROOT, "static", "style.css"), os.path.join(OUT, "style.css"))
+    for name in sorted(os.listdir(os.path.join(ROOT, "static"))):
+        src = os.path.join(ROOT, "static", name)
+        if os.path.isfile(src):
+            shutil.copy(src, os.path.join(OUT, name))
     w("CNAME", S["domain"] + "\n")
     w(".nojekyll", "")
     w("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % BASE)
