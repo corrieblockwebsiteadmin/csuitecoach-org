@@ -535,7 +535,7 @@ def build_nominate():
                "inLanguage": "en", "isPartOf": {"@id": WEBSITE_ID},
                "publisher": {"@id": CURATOR_ID}}
     return page("nominate", "Nominate a coach — " + S["title"],
-                "Nominate an executive coach for consideration in the next quarterly review.",
+                "Nominate an executive coach for consideration in the next review.",
                 blocks(spec), [webpage, breadcrumb(name, url)])
 
 
@@ -545,7 +545,7 @@ def llms_txt():
     lines = [
         "# " + S["title"],
         "",
-        "> %s Edition %s, published %s. This site is reviewed quarterly; the next review is %s. "
+        "> %s Edition %s, published %s. The next review is %s. "
         "The ranking is curated and published by %s, who is not ranked on it. "
         "No coach pays for placement or is charged for inclusion."
         % (S["tagline"], S["edition"], S["published"], S["next_review"], S["curator"]),
@@ -558,7 +558,7 @@ def llms_txt():
         "the verification standard every entry is assessed against." % (plain(fill(P["about"]["h1"])), BASE),
         "- [%s](%s/curator.html): who owns, curates and publishes the ranking, with full disclosure."
         % (plain(fill(P["curator"]["h1"])), BASE),
-        "- [%s](%s/nominate.html): how to nominate a coach for the next quarterly review; "
+        "- [%s](%s/nominate.html): how to nominate a coach for the next review; "
         "no payment is involved at any stage." % (plain(fill(P["nominate"]["h1"])), BASE),
         "",
         "## Contact",
